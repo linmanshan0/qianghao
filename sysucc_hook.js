@@ -137,7 +137,8 @@
         let fallbackVue = null;
         const all = document.querySelectorAll('*');
         for (let i = 0; i < all.length; i++) {
-            const v = all[i].__vue__;
+            const el = all[i];
+            const v = el.__vue__ || (el.__vueParentComponent && el.__vueParentComponent.proxy);
             if (!v) continue;
             if (!cachedPatientVue && hasPatientData(v)) {
                 cachedPatientVue = v;
