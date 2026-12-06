@@ -56,22 +56,27 @@
         headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
 
         const injectedCode = `
-<div id="snatcher-floating-bar" style="position: fixed; top: 12px; right: 12px; z-index: 999999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 14px 18px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; width: 330px; border: 1px solid #10b981; backdrop-filter: blur(10px);">
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-        <span style="font-weight: bold; color: #34d399; font-size: 14px; display: flex; align-items: center; gap: 6px;">⚡ SYSUCC 智能抢号助手</span>
-        <span id="snatcher-status-badge" style="background: #059669; color: #fff; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: bold;">就绪</span>
+<div id="snatcher-floating-bar" style="position: fixed; top: 10px; right: 10px; z-index: 999999; background: rgba(15, 23, 42, 0.94); color: #f8fafc; padding: 10px 14px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; width: 300px; border: 1px solid #10b981; backdrop-filter: blur(10px);">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-weight: bold; color: #34d399; font-size: 13px; display: flex; align-items: center; gap: 5px;">⚡ SYSUCC 抢号助手</span>
+        <div style="display: flex; align-items: center; gap: 6px;">
+            <span id="snatcher-status-badge" style="background: #059669; color: #fff; padding: 2px 7px; border-radius: 9999px; font-size: 11px; font-weight: bold;">就绪</span>
+            <button id="snatcher-toggle-btn" style="background: rgba(255,255,255,0.15); color: #e2e8f0; border: none; padding: 2px 7px; border-radius: 6px; font-size: 11px; cursor: pointer;">收起</button>
+        </div>
     </div>
-    <div style="font-size: 12px; color: #94a3b8; line-height: 1.6; margin-bottom: 10px; background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 6px;">
-        <div id="snatcher-current-doc" style="color: #38bdf8; font-weight: bold;">👨⚕️ 正在检测医生与排班...</div>
-        <div id="snatcher-current-patient">👤 就诊人: <b style="color: #f8fafc;">检测就绪...</b></div>
-        <div id="snatcher-target-date" style="color: #a7f3d0;">📅 目标日期: 智能跟随选中</div>
-        <div id="snatcher-countdown-text" style="color: #fbbf24; font-weight: bold; margin-top: 4px;">⏰ 状态: 等待操作</div>
+    <div id="snatcher-body-panel" style="margin-top: 8px;">
+        <div style="font-size: 12px; color: #94a3b8; line-height: 1.55; margin-bottom: 8px; background: rgba(0,0,0,0.3); padding: 7px 9px; border-radius: 6px;">
+            <div id="snatcher-current-doc" style="color: #38bdf8; font-weight: bold;">👨⚕️ 正在检测医生与排班...</div>
+            <div id="snatcher-current-patient">👤 就诊人: <b style="color: #f8fafc;">检测就绪...</b></div>
+            <div id="snatcher-target-date" style="color: #a7f3d0;">📅 目标日期: 智能跟随选中</div>
+            <div id="snatcher-countdown-text" style="color: #fbbf24; font-weight: bold; margin-top: 3px;">⏰ 状态: 等待操作</div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <button id="snatcher-test-btn" style="flex: 1; background: #10b981; color: #fff; border: none; padding: 8px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(16,185,129,0.3);">🚀 锁号此医生</button>
+            <button id="snatcher-auto-btn" style="flex: 1; background: #0284c7; color: #fff; border: none; padding: 8px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(2,132,199,0.3);">⏰ 开启准点突击</button>
+        </div>
+        <div id="snatcher-log-text" style="font-size: 11px; color: #94a3b8; margin-top: 6px; word-break: break-all; min-height: 14px;"></div>
     </div>
-    <div style="display: flex; gap: 8px;">
-        <button id="snatcher-test-btn" style="flex: 1; background: #10b981; color: #fff; border: none; padding: 9px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(16,185,129,0.3);">🚀 锁号此医生</button>
-        <button id="snatcher-auto-btn" style="flex: 1; background: #0284c7; color: #fff; border: none; padding: 9px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(2,132,199,0.3);">⏰ 开启准点突击</button>
-    </div>
-    <div id="snatcher-log-text" style="font-size: 11px; color: #94a3b8; margin-top: 8px; word-break: break-all; min-height: 16px;"></div>
 </div>
 
 <script>
@@ -79,11 +84,24 @@
     console.log("[SYSUCC Snatcher] 插件注入启动中...");
 
     let isLockedSuccess = false; // 防重锁：一旦成功抢中，全生命周期严禁二次提交
-    let cachedVue = null; // 缓存 Vue 实例，避免高频全量扫描 DOM 导致卡顿
+    let cachedVue = null; // 仅缓存真正包含排班业务数据的 Vue 实例
+    let cachedPatientVue = null; // 缓存包含就诊人信息的 Vue 实例
     let lastDocHtml = "";
     let lastPatientHtml = "";
     let lastDateHtml = "";
     const barEl = document.getElementById("snatcher-floating-bar");
+
+    // 折叠/展开按钮
+    const toggleBtn = document.getElementById("snatcher-toggle-btn");
+    const bodyPanel = document.getElementById("snatcher-body-panel");
+    if (toggleBtn && bodyPanel && barEl) {
+        toggleBtn.onclick = function() {
+            const isHidden = bodyPanel.style.display === "none";
+            bodyPanel.style.display = isHidden ? "block" : "none";
+            barEl.style.width = isHidden ? "300px" : "auto";
+            toggleBtn.innerText = isHidden ? "收起" : "展开";
+        };
+    }
 
     // 持续保活
     setInterval(() => {
@@ -101,35 +119,42 @@
         console.log("[Snatcher]", msg);
     }
 
-    // 寻找 Vue 组件实例（优先复用已缓存的有效实例）
-    function findVueComponent() {
-        if (cachedVue && cachedVue.$http && !cachedVue._isDestroyed && cachedVue.$el && document.contains(cachedVue.$el)) {
+    function hasScheduleData(v) {
+        return !!(v && v.$http && (v.dateList || v.doctorCode || v.doctorInfo || v.selectedScheduleDate));
+    }
+
+    function hasPatientData(v) {
+        return !!(v && (v.currentPatient || v.defaultPatient || v.patientInfo || v.patientId || (v.patient && typeof v.patient === 'object')));
+    }
+
+    // 寻找 Vue 组件实例（只缓存真正包含排班数据的业务组件，避免锁死在根组件上）
+    function findVueComponent(forceRefresh = false) {
+        if (!forceRefresh && hasScheduleData(cachedVue) && !cachedVue._isDestroyed && cachedVue.$el && document.contains(cachedVue.$el)) {
             return cachedVue;
         }
         cachedVue = null;
 
+        let fallbackVue = null;
         const all = document.querySelectorAll('*');
         for (let i = 0; i < all.length; i++) {
             const v = all[i].__vue__;
-            if (v && v.$http) {
-                if (v.dateList || v.doctorCode || v.doctorInfo || v.selectedScheduleDate) {
+            if (!v) continue;
+            if (!cachedPatientVue && hasPatientData(v)) {
+                cachedPatientVue = v;
+            }
+            if (v.$http) {
+                if (hasScheduleData(v)) {
                     cachedVue = v;
                     return v;
                 }
+                if (!fallbackVue) fallbackVue = v;
             }
         }
-        for (let i = 0; i < all.length; i++) {
-            const v = all[i].__vue__;
-            if (v && v.$http) {
-                cachedVue = v;
-                return v;
-            }
-        }
-        return null;
+        return fallbackVue;
     }
 
     function updateDocUI() {
-        const v = findVueComponent();
+        const v = findVueComponent(false);
         const docEl = document.getElementById("snatcher-current-doc");
         const dateEl = document.getElementById("snatcher-target-date");
         const patientEl = document.getElementById("snatcher-current-patient");
@@ -181,33 +206,65 @@
         }
     }
 
-    // 智能提取当前选中的就诊人
+    function extractPatientFromObj(obj) {
+        if (!obj || typeof obj !== "object") return { id: "", name: "" };
+        const pObj = obj.currentPatient || obj.defaultPatient || obj.patientInfo || (obj.patient && typeof obj.patient === "object" ? obj.patient : null) || obj;
+        const name = pObj.patientName || pObj.name || pObj.userName || obj.patientName || "";
+        const id = pObj.patientId || pObj.id || pObj.cardId || obj.patientId || "";
+        return { id: id ? String(id) : "", name: name ? String(name) : "" };
+    }
+
+    // 智能提取当前选中的就诊人（依次排查排班组件、就诊人组件、Vuex、本地存储、页面 DOM）
     function getActivePatient(v) {
         let pName = "";
         let pId = "";
 
-        if (v) {
-            let pObj = v.currentPatient || v.defaultPatient || v.patientInfo || (v.patient && typeof v.patient === 'object' ? v.patient : null);
-            if (pObj) {
-                pName = pObj.patientName || pObj.name || pObj.userName || "";
-                pId = pObj.patientId || pObj.id || pObj.cardId || "";
-            }
-            if (!pId && v.patientId) pId = String(v.patientId);
-            if (!pName && v.patientName) pName = String(v.patientName);
+        const candidates = [v, cachedPatientVue];
+        for (let c of candidates) {
+            if (!c) continue;
+            const res = extractPatientFromObj(c);
+            pId = pId || res.id;
+            pName = pName || res.name;
 
-            if ((!pId || !pName) && v.$store && v.$store.state) {
-                const s = v.$store.state;
-                const sp = s.patient || s.user || s.member || {};
-                const cur = sp.currentPatient || sp.defaultPatient || sp.patientInfo || {};
-                pName = pName || cur.patientName || cur.name || "";
-                pId = pId || cur.patientId || cur.id || "";
+            if ((!pId || !pName) && c.$store && c.$store.state) {
+                const s = c.$store.state;
+                for (let key of Object.keys(s)) {
+                    const sub = s[key];
+                    if (sub && typeof sub === "object") {
+                        const r = extractPatientFromObj(sub);
+                        pId = pId || r.id;
+                        pName = pName || r.name;
+                    }
+                }
             }
+            if (pId && pName) break;
+        }
+
+        // 尝试从 sessionStorage / localStorage 读取常见就诊人缓存
+        if (!pId || !pName) {
+            try {
+                for (let store of [window.sessionStorage, window.localStorage]) {
+                    if (!store) continue;
+                    for (let i = 0; i < store.length; i++) {
+                        const k = store.key(i);
+                        if (!k || !/patient|user|member|card/i.test(k)) continue;
+                        const raw = store.getItem(k);
+                        if (!raw || raw[0] !== "{") continue;
+                        const parsed = JSON.parse(raw);
+                        const r = extractPatientFromObj(parsed);
+                        if (r.id && /^\d+$/.test(r.id)) {
+                            pId = pId || r.id;
+                            pName = pName || r.name;
+                        }
+                    }
+                }
+            } catch (e) {}
         }
 
         if (!pName) {
             const pDom = document.querySelector(".patient-name, .van-dropdown-menu__title, [class*='patient'], [class*='member']");
             if (pDom && pDom.innerText) {
-                const txt = pDom.innerText.trim();
+                const txt = pDom.innerText.trim().split(/\s+/)[0];
                 if (txt && !txt.includes("切换") && !txt.includes("就诊人") && txt.length <= 6) {
                     pName = txt;
                 }
@@ -228,7 +285,7 @@
         }
 
         logUI("正在初始化锁号引擎...", "#38bdf8");
-        const v = findVueComponent();
+        const v = findVueComponent(true);
         if (!v || !v.$http) {
             logUI("❌ 未检测到底层通信模块，请点击页面任一处或刷新重试", "#f87171");
             return;
