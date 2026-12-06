@@ -26,14 +26,14 @@
             $done({ headers });
             return;
         }
-        $done({});
+        $done();
         return;
     }
 
     // http-response: 注入悬浮窗与抢号脚本
     const url = (typeof $request !== "undefined" && $request && $request.url) ? $request.url : "";
     if (!url.includes("/webappm/")) {
-        $done({});
+        $done();
         return;
     }
 
@@ -44,7 +44,7 @@
         }
 
         if (!bodyStr || !bodyStr.includes("</body>")) {
-            $done({});
+            $done();
             return;
         }
 
@@ -560,6 +560,6 @@
         $done({ body: bodyStr, headers });
     } catch (e) {
         console.log("[SYSUCC Snatcher] 注入页面出错: " + (e && e.message ? e.message : e));
-        $done({});
+        $done();
     }
 })();
