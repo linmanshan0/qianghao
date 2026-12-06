@@ -1,0 +1,9 @@
+#!name=SYSUCC 中肿智能抢号助手
+#!desc=中山大学肿瘤防治中心 (patientcloud.sysucc.org.cn) 微信 H5 智能抢号与 16:00 准点突击
+
+[Script]
+SYSUCC-NoCache = type=http-request,pattern=^https?:\/\/patientcloud\.sysucc\.org\.cn\/webappm\/,script-path=https://raw.githubusercontent.com/linmanshan0/qianghao/main/sysucc_hook.js
+SYSUCC-Inject = type=http-response,pattern=^https?:\/\/patientcloud\.sysucc\.org\.cn\/webappm\/,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/linmanshan0/qianghao/main/sysucc_hook.js
+
+[MITM]
+hostname = %APPEND% patientcloud.sysucc.org.cn
