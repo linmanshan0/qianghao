@@ -56,7 +56,7 @@
         headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
 
         const injectedCode = `
-<div id="snatcher-floating-bar" style="position: fixed; top: 10px; right: 10px; z-index: 999999; background: rgba(15, 23, 42, 0.94); color: #f8fafc; padding: 10px 14px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; width: 300px; border: 1px solid #10b981; backdrop-filter: blur(10px);">
+<div id="snatcher-floating-bar" style="position: fixed; top: 10px; right: 10px; z-index: 999999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 10px 14px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; width: 300px; border: 1px solid #10b981;">
     <div style="display: flex; align-items: center; justify-content: space-between;">
         <span style="font-weight: bold; color: #34d399; font-size: 13px; display: flex; align-items: center; gap: 5px;">⚡ SYSUCC 抢号助手</span>
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -109,7 +109,7 @@
             document.body.appendChild(barEl);
         }
         updateDocUI();
-    }, 1500);
+    }, 2000);
 
     function logUI(msg, color = '#34d399') {
         const logEl = document.getElementById("snatcher-log-text");
