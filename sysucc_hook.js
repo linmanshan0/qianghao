@@ -79,6 +79,10 @@
     console.log("[SYSUCC Snatcher] 插件注入启动中...");
 
     let isLockedSuccess = false; // 防重锁：一旦成功抢中，全生命周期严禁二次提交
+    let cachedVue = null; // 缓存 Vue 实例，避免高频全量扫描 DOM 导致卡顿
+    let lastDocHtml = "";
+    let lastPatientHtml = "";
+    let lastDateHtml = "";
     const barEl = document.getElementById("snatcher-floating-bar");
 
     // 持续保活
@@ -87,7 +91,7 @@
             document.body.appendChild(barEl);
         }
         updateDocUI();
-    }, 800);
+    }, 1500);
 
     function logUI(msg, color = '#34d399') {
         const logEl = document.getElementById("snatcher-log-text");
@@ -97,20 +101,29 @@
         console.log("[Snatcher]", msg);
     }
 
-    // 寻找 Vue 组件实例
+    // 寻找 Vue 组件实例（优先复用已缓存的有效实例）
     function findVueComponent() {
+        if (cachedVue && cachedVue.$http && !cachedVue._isDestroyed && cachedVue.$el && document.contains(cachedVue.$el)) {
+            return cachedVue;
+        }
+        cachedVue = null;
+
         const all = document.querySelectorAll('*');
         for (let i = 0; i < all.length; i++) {
             const v = all[i].__vue__;
             if (v && v.$http) {
                 if (v.dateList || v.doctorCode || v.doctorInfo || v.selectedScheduleDate) {
+                    cachedVue = v;
                     return v;
                 }
             }
         }
         for (let i = 0; i < all.length; i++) {
             const v = all[i].__vue__;
-            if (v && v.$http) return v;
+            if (v && v.$http) {
+                cachedVue = v;
+                return v;
+            }
         }
         return null;
     }
@@ -138,23 +151,33 @@
         }
 
         if (docEl) {
-            if (docName || docCode) {
-                docEl.innerHTML = '👨⚕️ 医生: <b style="color:#38bdf8;">' + (docName || "目标医生") + '</b> (' + (docCode || "已识别") + ')';
-            } else {
-                docEl.innerHTML = '👨⚕️ 医生: 检测就绪';
+            const nextDocHtml = (docName || docCode)
+                ? '👨⚕️ 医生: <b style="color:#38bdf8;">' + (docName || "目标医生") + '</b> (' + (docCode || "已识别") + ')'
+                : '👨⚕️ 医生: 检测就绪';
+            if (nextDocHtml !== lastDocHtml) {
+                docEl.innerHTML = nextDocHtml;
+                lastDocHtml = nextDocHtml;
             }
         }
 
         // 2. 动态检测就诊人
         let currentPatient = getActivePatient(v);
         if (patientEl && currentPatient) {
-            patientEl.innerHTML = '👤 就诊人: <b style="color: #f8fafc;">' + currentPatient.name + '</b>' + (currentPatient.id ? ' (ID: ' + currentPatient.id + ')' : '');
+            const nextPatientHtml = '👤 就诊人: <b style="color: #f8fafc;">' + currentPatient.name + '</b>' + (currentPatient.id ? ' (ID: ' + currentPatient.id + ')' : '');
+            if (nextPatientHtml !== lastPatientHtml) {
+                patientEl.innerHTML = nextPatientHtml;
+                lastPatientHtml = nextPatientHtml;
+            }
         }
 
         // 3. 动态检测目标日期
         if (dateEl && v && v.selectedScheduleDate) {
             const dt = new Date(Number(v.selectedScheduleDate));
-            dateEl.innerHTML = '📅 目标日期: <b style="color:#fbbf24;">' + (dt.getMonth() + 1) + '月' + dt.getDate() + '日</b> (已选定)';
+            const nextDateHtml = '📅 目标日期: <b style="color:#fbbf24;">' + (dt.getMonth() + 1) + '月' + dt.getDate() + '日</b> (已选定)';
+            if (nextDateHtml !== lastDateHtml) {
+                dateEl.innerHTML = nextDateHtml;
+                lastDateHtml = nextDateHtml;
+            }
         }
     }
 
