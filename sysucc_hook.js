@@ -149,8 +149,18 @@
         if (!document.getElementById("snatcher-floating-bar") && barEl) {
             document.body.appendChild(barEl);
         }
-        updateDocUI();
+        updateDocUI(false);
     }, 2000);
+
+    // 用户点击页面（如切换日期/医生）后，0.35秒自动刷新一次悬浮窗状态
+    let clickSyncTimer = null;
+    document.addEventListener("click", function(ev) {
+        if (barEl && barEl.contains(ev.target)) return;
+        if (clickSyncTimer) clearTimeout(clickSyncTimer);
+        clickSyncTimer = setTimeout(() => {
+            updateDocUI(true);
+        }, 350);
+    }, true);
 
     function logUI(msg, color = '#34d399') {
         const logEl = document.getElementById("snatcher-log-text");
@@ -195,8 +205,8 @@
         return fallbackVue;
     }
 
-    function updateDocUI() {
-        const v = findVueComponent(false);
+    function updateDocUI(forceRefresh = false) {
+        const v = findVueComponent(forceRefresh);
         const docEl = document.getElementById("snatcher-current-doc");
         const dateEl = document.getElementById("snatcher-target-date");
         const patientEl = document.getElementById("snatcher-current-patient");
@@ -254,28 +264,34 @@
         updateSlotButtons();
     }
 
+    function getPageTextWithoutBar() {
+        let text = "";
+        try {
+            const children = document.body ? document.body.children : [];
+            for (let i = 0; i < children.length; i++) {
+                const el = children[i];
+                if (el === barEl || el.id === "snatcher-floating-bar") continue;
+                text += " " + (el.innerText || "");
+            }
+        } catch (e) {}
+        return text;
+    }
+
     function detectPageReleaseTime() {
         try {
-            const nodes = document.querySelectorAll("div, p, span");
-            for (let i = 0; i < nodes.length; i++) {
-                const el = nodes[i];
-                if (barEl && barEl.contains(el)) continue;
-                if (el.children.length > 3) continue;
-                const txt = (el.innerText || "").trim();
-                if (!txt || !txt.includes("放号时间")) continue;
-                const m = txt.match(/放号时间\\s*[:：]\\s*(\\d{4})-(\\d{2})-(\\d{2})\\s+(\\d{2}):(\\d{2})/);
-                if (m) {
-                    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]), hh = Number(m[4]), mm = Number(m[5]);
-                    const targetMs = new Date(y, mo - 1, d, hh, mm, 0, 0).getTime();
-                    const now = new Date();
-                    const isToday = (now.getFullYear() === y && (now.getMonth() + 1) === mo && now.getDate() === d);
-                    return {
-                        dateStr: m[1] + "-" + m[2] + "-" + m[3],
-                        timeStr: m[4] + ":" + m[5],
-                        targetMs: targetMs,
-                        isToday: isToday
-                    };
-                }
+            const txt = getPageTextWithoutBar();
+            const m = txt.match(/放号时间\\s*[:：]\\s*(\\d{4})-(\\d{2})-(\\d{2})\\s+(\\d{2}):(\\d{2})/);
+            if (m) {
+                const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]), hh = Number(m[4]), mm = Number(m[5]);
+                const targetMs = new Date(y, mo - 1, d, hh, mm, 0, 0).getTime();
+                const now = new Date();
+                const isToday = (now.getFullYear() === y && (now.getMonth() + 1) === mo && now.getDate() === d);
+                return {
+                    dateStr: m[1] + "-" + m[2] + "-" + m[3],
+                    timeStr: m[4] + ":" + m[5],
+                    targetMs: targetMs,
+                    isToday: isToday
+                };
             }
         } catch (e) {}
         return null;
@@ -303,20 +319,14 @@
         const seen = new Set();
         const slots = [];
         try {
-            const nodes = document.querySelectorAll("div, span, p, li");
-            for (let i = 0; i < nodes.length; i++) {
-                const el = nodes[i];
-                if (barEl && barEl.contains(el)) continue;
-                if (el.children.length > 0) continue;
-                const txt = (el.innerText || "").trim();
-                if (!txt || txt.length > 20) continue;
-                const m = txt.match(/^(\\d{2}:\\d{2}\\s*[-–—]\\s*\\d{2}:\\d{2})$/);
-                if (m) {
-                    const norm = normalizePeriod(m[1]);
-                    if (!seen.has(norm)) {
-                        seen.add(norm);
-                        slots.push(norm);
-                    }
+            const txt = getPageTextWithoutBar();
+            const reg = /(\\d{2}:\\d{2}\\s*[-–—]\\s*\\d{2}:\\d{2})/g;
+            let m;
+            while ((m = reg.exec(txt)) !== null) {
+                const norm = normalizePeriod(m[1]);
+                if (!seen.has(norm)) {
+                    seen.add(norm);
+                    slots.push(norm);
                 }
             }
         } catch (e) {}
