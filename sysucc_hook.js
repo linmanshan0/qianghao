@@ -11,18 +11,21 @@
     const isResponse = typeof $response !== "undefined" && $response !== null;
 
     if (!isResponse) {
-        // http-request: 清理缓存头，确保获取最新排班页面
+        // http-request: 仅对 GET 页面请求清理缓存头，POST 接口直接放行
         if (typeof $request !== "undefined" && $request) {
+            const method = ($request.method || "GET").toUpperCase();
             const url = $request.url || "";
-            const headers = Object.assign({}, $request.headers || {});
-            if (url.includes("/webappm/")) {
-                delete headers["If-None-Match"];
-                delete headers["if-none-match"];
-                delete headers["If-Modified-Since"];
-                delete headers["if-modified-since"];
-                headers["Cache-Control"] = "no-cache";
-                headers["Pragma"] = "no-cache";
+            if (method !== "GET" || !url.includes("/webappm/")) {
+                $done();
+                return;
             }
+            const headers = Object.assign({}, $request.headers || {});
+            delete headers["If-None-Match"];
+            delete headers["if-none-match"];
+            delete headers["If-Modified-Since"];
+            delete headers["if-modified-since"];
+            headers["Cache-Control"] = "no-cache";
+            headers["Pragma"] = "no-cache";
             $done({ headers });
             return;
         }
@@ -30,14 +33,22 @@
         return;
     }
 
-    // http-response: 注入悬浮窗与抢号脚本
+    // http-response: 仅处理 GET 的 HTML 响应，POST 及非 HTML 响应直接放行
+    const method = (typeof $request !== "undefined" && $request && $request.method) ? $request.method.toUpperCase() : "GET";
     const url = (typeof $request !== "undefined" && $request && $request.url) ? $request.url : "";
-    if (!url.includes("/webappm/")) {
+    if (method !== "GET" || !url.includes("/webappm/")) {
         $done();
         return;
     }
 
     try {
+        const respHeaders = $response.headers || {};
+        const ct = String(respHeaders["Content-Type"] || respHeaders["content-type"] || "").toLowerCase();
+        if (ct && !ct.includes("text/html")) {
+            $done();
+            return;
+        }
+
         let bodyStr = "";
         if (typeof $response.body === "string") {
             bodyStr = $response.body;
