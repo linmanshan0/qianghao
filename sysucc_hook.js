@@ -263,7 +263,7 @@
                 if (el.children.length > 3) continue;
                 const txt = (el.innerText || "").trim();
                 if (!txt || !txt.includes("放号时间")) continue;
-                const m = txt.match(/放号时间\s*[:：]\s*(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+                const m = txt.match(/放号时间\\s*[:：]\\s*(\\d{4})-(\\d{2})-(\\d{2})\\s+(\\d{2}):(\\d{2})/);
                 if (m) {
                     const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]), hh = Number(m[4]), mm = Number(m[5]);
                     const targetMs = new Date(y, mo - 1, d, hh, mm, 0, 0).getTime();
@@ -310,7 +310,7 @@
                 if (el.children.length > 0) continue;
                 const txt = (el.innerText || "").trim();
                 if (!txt || txt.length > 20) continue;
-                const m = txt.match(/^(\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2})$/);
+                const m = txt.match(/^(\\d{2}:\\d{2}\\s*[-–—]\\s*\\d{2}:\\d{2})$/);
                 if (m) {
                     const norm = normalizePeriod(m[1]);
                     if (!seen.has(norm)) {
@@ -417,7 +417,7 @@
                         if (!raw || raw[0] !== "{") continue;
                         const parsed = JSON.parse(raw);
                         const r = extractPatientFromObj(parsed);
-                        if (r.id && /^\d+$/.test(r.id)) {
+                        if (r.id && /^\\d+$/.test(r.id)) {
                             pId = pId || r.id;
                             pName = pName || r.name;
                         }
@@ -429,7 +429,7 @@
         if (!pName) {
             const pDom = document.querySelector(".patient-name, .van-dropdown-menu__title, [class*='patient'], [class*='member']");
             if (pDom && pDom.innerText) {
-                const txt = pDom.innerText.trim().split(/\s+/)[0];
+                const txt = pDom.innerText.trim().split(/\\s+/)[0];
                 if (txt && !txt.includes("切换") && !txt.includes("就诊人") && txt.length <= 6) {
                     pName = txt;
                 }
