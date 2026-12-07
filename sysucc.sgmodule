@@ -2,8 +2,8 @@
 #!desc=中山大学肿瘤防治中心 (patientcloud.sysucc.org.cn) 微信 H5 智能抢号与 16:00 准点突击
 
 [Script]
-SYSUCC-NoCache = type=http-request,pattern=^https?:\/\/patientcloud\.sysucc\.org\.cn\/webappm\/(?!(?:.*\/)?(?:register|common|api)\/|[^?]*\.(?:js|css|png|jpe?g|gif|svg|webp|woff2?|ttf|eot|ico|map|json|txt|xml)(?:\?|$)),script-path=https://raw.githubusercontent.com/linmanshan0/qianghao/main/sysucc_hook.js?v=6
-SYSUCC-Inject = type=http-response,pattern=^https?:\/\/patientcloud\.sysucc\.org\.cn\/webappm\/(?!(?:.*\/)?(?:register|common|api)\/|[^?]*\.(?:js|css|png|jpe?g|gif|svg|webp|woff2?|ttf|eot|ico|map|json|txt|xml)(?:\?|$)),requires-body=1,max-size=524288,script-path=https://raw.githubusercontent.com/linmanshan0/qianghao/main/sysucc_hook.js?v=6
+SYSUCC-NoCache = type=http-request,pattern=^https?:\/\/patientcloud\.sysucc\.org\.cn\/webappm\/(?!(?:.*\/)?(?:register|common|api)\/|[^?]*\.(?:js|css|png|jpe?g|gif|svg|webp|woff2?|ttf|eot|ico|map|json|txt|xml)(?:\?|$)),script-path=https://raw.githubusercontent.com/linmanshan0/qianghao/main/sysucc_hook.js?v=7
+SYSUCC-Inject = type=http-response,pattern=^https?:\/\/patientcloud\.sysucc\.org\.cn\/webappm\/(?!(?:.*\/)?(?:register|common|api)\/|[^?]*\.(?:js|css|png|jpe?g|gif|svg|webp|woff2?|ttf|eot|ico|map|json|txt|xml)(?:\?|$)),requires-body=1,max-size=524288,script-path=https://raw.githubusercontent.com/linmanshan0/qianghao/main/sysucc_hook.js?v=7
 
 [MITM]
 hostname = %APPEND% patientcloud.sysucc.org.cn

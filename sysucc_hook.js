@@ -67,7 +67,7 @@
         headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
 
         const injectedCode = `
-<div id="snatcher-floating-bar" style="position: fixed; top: 10px; right: 10px; z-index: 999999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 10px 14px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; width: 300px; border: 1px solid #10b981;">
+<div id="snatcher-floating-bar" style="position: fixed; top: 10px; right: 10px; z-index: 999999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 10px 14px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; width: 308px; max-height: 85vh; overflow-y: auto; border: 1px solid #10b981;">
     <div style="display: flex; align-items: center; justify-content: space-between;">
         <span style="font-weight: bold; color: #34d399; font-size: 13px; display: flex; align-items: center; gap: 5px;">⚡ SYSUCC 抢号助手</span>
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -80,7 +80,19 @@
             <div id="snatcher-current-doc" style="color: #38bdf8; font-weight: bold;">👨⚕️ 正在检测医生与排班...</div>
             <div id="snatcher-current-patient">👤 就诊人: <b style="color: #f8fafc;">检测就绪...</b></div>
             <div id="snatcher-target-date" style="color: #a7f3d0;">📅 目标日期: 智能跟随选中</div>
+            <div id="snatcher-release-time" style="color: #cbd5e1;">🕒 放号时间: 检测中...</div>
             <div id="snatcher-countdown-text" style="color: #fbbf24; font-weight: bold; margin-top: 3px;">⏰ 状态: 等待操作</div>
+        </div>
+        <div style="margin-bottom: 8px; background: rgba(0,0,0,0.25); padding: 7px 9px; border-radius: 6px;">
+            <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
+                <span>🎯 优先时段 (点击排序，不选则任意)</span>
+                <span id="snatcher-clear-slots" style="color: #38bdf8; cursor: pointer; display: none;">清空</span>
+            </div>
+            <div id="snatcher-slot-list" style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; color: #94a3b8;">正在读取时段...</div>
+            <label style="display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 11px; color: #cbd5e1; cursor: pointer;">
+                <input id="snatcher-fallback-chk" type="checkbox" checked style="margin: 0;">
+                <span>首选无号时自动兜底抢其它有号时段</span>
+            </label>
         </div>
         <div style="display: flex; gap: 8px;">
             <button id="snatcher-test-btn" style="flex: 1; background: #10b981; color: #fff; border: none; padding: 8px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(16,185,129,0.3);">🚀 锁号此医生</button>
@@ -100,7 +112,16 @@
     let lastDocHtml = "";
     let lastPatientHtml = "";
     let lastDateHtml = "";
+    let lastReleaseHtml = "";
+    let lastSlotSignature = "";
+    let selectedPeriods = []; // 用户点击选择的优先时间段（标准化 HH:MM-HH:MM）
+    let currentReleaseInfo = null; // { dateStr, timeStr, targetMs, isToday }
     const barEl = document.getElementById("snatcher-floating-bar");
+
+    // 统一时间段格式，例如 "09:30–10:00" -> "09:30-10:00"
+    function normalizePeriod(str) {
+        return String(str || "").replace(/[–—~]/g, "-").replace(/\s+/g, "").trim();
+    }
 
     // 折叠/展开按钮
     const toggleBtn = document.getElementById("snatcher-toggle-btn");
@@ -109,8 +130,17 @@
         toggleBtn.onclick = function() {
             const isHidden = bodyPanel.style.display === "none";
             bodyPanel.style.display = isHidden ? "block" : "none";
-            barEl.style.width = isHidden ? "300px" : "auto";
+            barEl.style.width = isHidden ? "308px" : "auto";
             toggleBtn.innerText = isHidden ? "收起" : "展开";
+        };
+    }
+
+    const clearSlotsBtn = document.getElementById("snatcher-clear-slots");
+    if (clearSlotsBtn) {
+        clearSlotsBtn.onclick = function() {
+            selectedPeriods = [];
+            lastSlotSignature = "";
+            updateSlotButtons();
         };
     }
 
@@ -216,6 +246,129 @@
                 lastDateHtml = nextDateHtml;
             }
         }
+
+        // 4. 自动识别页面放号时间
+        updateReleaseTimeUI();
+
+        // 5. 自动读取当天时间段列表供选择
+        updateSlotButtons();
+    }
+
+    function detectPageReleaseTime() {
+        try {
+            const nodes = document.querySelectorAll("div, p, span");
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (barEl && barEl.contains(el)) continue;
+                if (el.children.length > 3) continue;
+                const txt = (el.innerText || "").trim();
+                if (!txt || !txt.includes("放号时间")) continue;
+                const m = txt.match(/放号时间\s*[:：]\s*(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+                if (m) {
+                    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]), hh = Number(m[4]), mm = Number(m[5]);
+                    const targetMs = new Date(y, mo - 1, d, hh, mm, 0, 0).getTime();
+                    const now = new Date();
+                    const isToday = (now.getFullYear() === y && (now.getMonth() + 1) === mo && now.getDate() === d);
+                    return {
+                        dateStr: m[1] + "-" + m[2] + "-" + m[3],
+                        timeStr: m[4] + ":" + m[5],
+                        targetMs: targetMs,
+                        isToday: isToday
+                    };
+                }
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function updateReleaseTimeUI() {
+        const relEl = document.getElementById("snatcher-release-time");
+        currentReleaseInfo = detectPageReleaseTime();
+        if (!relEl) return;
+
+        let nextHtml = '🕒 放号时间: <span style="color:#94a3b8;">已放号或默认 16:00</span>';
+        if (currentReleaseInfo) {
+            const tag = currentReleaseInfo.isToday
+                ? '<span style="color:#34d399;">(今日放号)</span>'
+                : '<span style="color:#f59e0b;">(非今日)</span>';
+            nextHtml = '🕒 放号时间: <b style="color:#f8fafc;">' + currentReleaseInfo.dateStr + ' ' + currentReleaseInfo.timeStr + '</b> ' + tag;
+        }
+        if (nextHtml !== lastReleaseHtml) {
+            relEl.innerHTML = nextHtml;
+            lastReleaseHtml = nextHtml;
+        }
+    }
+
+    function detectPageSlots() {
+        const seen = new Set();
+        const slots = [];
+        try {
+            const nodes = document.querySelectorAll("div, span, p, li");
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (barEl && barEl.contains(el)) continue;
+                if (el.children.length > 0) continue;
+                const txt = (el.innerText || "").trim();
+                if (!txt || txt.length > 20) continue;
+                const m = txt.match(/^(\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2})$/);
+                if (m) {
+                    const norm = normalizePeriod(m[1]);
+                    if (!seen.has(norm)) {
+                        seen.add(norm);
+                        slots.push(norm);
+                    }
+                }
+            }
+        } catch (e) {}
+        return slots;
+    }
+
+    function updateSlotButtons() {
+        const container = document.getElementById("snatcher-slot-list");
+        const clearBtn = document.getElementById("snatcher-clear-slots");
+        if (!container) return;
+
+        const slots = detectPageSlots();
+        // 如果当前日期变化导致某些已选时段不在新列表里，清理之（有数据时才清理）
+        if (slots.length > 0) {
+            selectedPeriods = selectedPeriods.filter(p => slots.includes(p));
+        }
+
+        const sig = slots.join(",") + "|" + selectedPeriods.join(",");
+        if (sig === lastSlotSignature) return;
+        lastSlotSignature = sig;
+
+        if (clearBtn) {
+            clearBtn.style.display = selectedPeriods.length > 0 ? "inline" : "none";
+        }
+
+        if (slots.length === 0) {
+            container.innerHTML = '<span style="color:#64748b;">暂未读取到时段，将自动抢任意有号时段</span>';
+            return;
+        }
+
+        container.innerHTML = "";
+        slots.forEach(slot => {
+            const idx = selectedPeriods.indexOf(slot);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const isSelected = idx !== -1;
+            btn.innerText = isSelected ? ((idx + 1) + ". " + slot) : slot;
+            btn.style.cssText = isSelected
+                ? "background:#0284c7; color:#fff; border:1px solid #38bdf8; padding:2px 6px; border-radius:4px; font-size:11px; cursor:pointer; font-weight:bold;"
+                : "background:rgba(255,255,255,0.08); color:#cbd5e1; border:1px solid rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-size:11px; cursor:pointer;";
+            btn.onclick = function() {
+                const curIdx = selectedPeriods.indexOf(slot);
+                if (curIdx === -1) {
+                    selectedPeriods.push(slot);
+                } else {
+                    selectedPeriods.splice(curIdx, 1);
+                }
+                lastSlotSignature = "";
+                updateSlotButtons();
+            };
+            container.appendChild(btn);
+        });
     }
 
     function extractPatientFromObj(obj) {
@@ -362,9 +515,10 @@
         try {
             // 2. 毫秒级轮询拉取号源 (突击模式下持续重试，防止医院放号延迟几十毫秒)
             const maxAttempts = isRush ? 35 : 1;
-            let available = [];
+            const fallbackChk = document.getElementById("snatcher-fallback-chk");
+            const allowFallback = fallbackChk ? fallbackChk.checked : true;
+            let targetPoint = null;
             let item = null;
-            let pointList = [];
             let doctorDto = {};
             let scheduleDto = {};
 
@@ -391,30 +545,38 @@
                     item = pointRes.data[0];
                     doctorDto = item.doctorDto || {};
                     scheduleDto = item.scheduleDto || {};
-                    pointList = item.regPointList || [];
-
+                    let pointList = item.regPointList || [];
                     let withStock = pointList.filter(p => Number(p.regRemainder || 0) > 0);
-                    if (withStock.length > 0) {
-                        available = withStock;
-                        break;
-                    } else if (!isRush) {
-                        available = pointList;
-                        break;
+                    let candidates = withStock.length > 0 ? withStock : (!isRush ? pointList : []);
+
+                    if (candidates.length > 0) {
+                        if (selectedPeriods.length > 0) {
+                            for (let pref of selectedPeriods) {
+                                let matched = candidates.find(p => normalizePeriod(p.pointName) === pref || normalizePeriod(p.pointName).includes(pref));
+                                if (matched) { targetPoint = matched; break; }
+                            }
+                            if (!targetPoint && allowFallback) {
+                                targetPoint = candidates[0];
+                            }
+                        } else {
+                            // 未手动选择时段时，沿用默认常用偏好并兜底 candidates[0]
+                            targetPoint = candidates[0];
+                            const defaultPref = ["09:30-10:00", "10:00-10:30", "14:30-15:00", "15:00-15:30"];
+                            for (let pref of defaultPref) {
+                                let matched = candidates.find(p => normalizePeriod(p.pointName).includes(pref));
+                                if (matched) { targetPoint = matched; break; }
+                            }
+                        }
+                        if (targetPoint) break;
                     }
                 }
             }
 
-            if (available.length === 0) {
-                logUI("❌ " + dateStr + " 暂未扫描到可约余号！", "#f87171");
+            if (!targetPoint) {
+                logUI(selectedPeriods.length > 0 && !allowFallback
+                    ? "❌ 所选优先时段暂无可约余号！"
+                    : "❌ " + dateStr + " 暂未扫描到可约余号！", "#f87171");
                 return;
-            }
-
-            // 智能偏好匹配（无偏好余号时自动兜底 available[0]）
-            let targetPoint = available[0];
-            const preferred = ["09:30-10:00", "09:30–10:00", "10:00-10:30", "10:00–10:30", "14:30-15:00", "15:00-15:30"];
-            for (let pref of preferred) {
-                let matched = available.find(p => p.pointName.includes(pref));
-                if (matched) { targetPoint = matched; break; }
             }
 
             const regPointId = String(targetPoint.regPointId || "");
@@ -538,13 +700,19 @@
             autoBtn.style.background = "#f59e0b";
             autoBtn.innerText = "⚡ 突击待命已就绪 (点击取消)";
             document.getElementById("snatcher-status-badge").innerText = "待命中";
-            logUI("已开启 16:00 准点突击待命，请保持此页面打开！", "#38bdf8");
+
+            const rel = detectPageReleaseTime();
+            if (rel && !rel.isToday) {
+                logUI("⚠️ 注意：当前日期将于 " + rel.dateStr + " " + rel.timeStr + " 放号（非今日）", "#fbbf24");
+            } else if (rel) {
+                logUI("已锁定今日放号时间 " + rel.timeStr + "，保持页面打开即可！", "#38bdf8");
+            } else {
+                logUI("已开启 16:00 准点突击待命，请保持此页面打开！", "#38bdf8");
+            }
 
             autoTimer = setInterval(() => {
                 const now = new Date();
-                const h = now.getHours();
-                const m = now.getMinutes();
-                const s = now.getSeconds();
+                const nowMs = now.getTime();
                 const ms = now.getMilliseconds();
 
                 const cdEl = document.getElementById("snatcher-countdown-text");
@@ -552,8 +720,16 @@
                     cdEl.innerText = "⏰ 系统时钟: " + now.toLocaleTimeString() + "." + String(ms).padStart(3, '0');
                 }
 
-                // 在 15:59:59.850 准点提前 150ms 触发突击并高频重试轮询
-                if ((h === 15 && m === 59 && s === 59 && ms >= 850) || (h === 16 && m === 0 && s <= 4)) {
+                let shouldTrigger = false;
+                if (currentReleaseInfo && currentReleaseInfo.targetMs) {
+                    // 按页面识别出的真实放号时间戳，提前 150ms 触发，窗口 5 秒
+                    shouldTrigger = (nowMs >= currentReleaseInfo.targetMs - 150 && nowMs <= currentReleaseInfo.targetMs + 5000);
+                } else {
+                    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+                    shouldTrigger = ((h === 15 && m === 59 && s === 59 && ms >= 850) || (h === 16 && m === 0 && s <= 4));
+                }
+
+                if (shouldTrigger) {
                     clearInterval(autoTimer);
                     autoTimer = null;
                     logUI("⚡ 放号瞬间到达！全速突击抢号中...", "#ef4444");
